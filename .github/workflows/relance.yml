@@ -1,0 +1,34 @@
+name: relance
+on:
+  schedule:
+    - cron: "0 */6 * * *"   # un créneau de ~5 h 40 toutes les 6 h = relance quasi continue
+  workflow_dispatch:
+concurrency:
+  group: relance
+  cancel-in-progress: false
+permissions:
+  actions: write
+jobs:
+  relance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q oci
+      - id: r
+        run: python relance.py
+        env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          SSH_PUB: ${{ secrets.SSH_PUB }}
+      - name: serveur créé -> arrêter la relance
+        if: steps.r.outputs.ip != ''
+        run: |
+          echo "IP : ${{ steps.r.outputs.ip }}" >> $GITHUB_STEP_SUMMARY
+          gh workflow disable relance.yml -R ${{ github.repository }}
+        env: { GH_TOKEN: "${{ github.token }}" }
