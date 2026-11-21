@@ -1,7 +1,7 @@
 name: relance
 on:
   schedule:
-    - cron: "0 */6 * * *"   # toutes les 6 h : relance (~5 h 40) tant qu'il n'y a pas de serveur, sinon simple vérification
+    - cron: "17 */6 * * *"   # toutes les 6 h (minute 17, pas l heure pile) : relance (~5 h 40) tant qu'il n'y a pas de serveur, sinon simple vérification
   workflow_dispatch:
 concurrency:
   group: relance
