@@ -1,3 +1,4 @@
+# Surveille le serveur : le crée s il n existe pas (relance tant que Paris est plein), le redémarre s il est arrêté.
 # Demande un serveur ARM gratuit (Always Free) à Oracle, en boucle, jusqu'à ce qu'une place se libère.
 # Les identifiants viennent des secrets GitHub (variables d'environnement), rien n'est stocké ici.
 import os, time, datetime, oci
@@ -18,9 +19,15 @@ def existant():
     return l[0] if l else None
 
 def fini(inst):
+    # Serveur arrêté (par Oracle ou par erreur) : on le redémarre
+    if inst.lifecycle_state in ("STOPPED", "STOPPING"):
+        log("serveur arrêté -> redémarrage")
+        if inst.lifecycle_state == "STOPPING":
+            inst = oci.wait_until(cc, cc.get_instance(inst.id), "lifecycle_state", "STOPPED", max_wait_seconds=900).data
+        cc.instance_action(inst.id, "START")
     inst = oci.wait_until(cc, cc.get_instance(inst.id), "lifecycle_state", "RUNNING", max_wait_seconds=1200).data
     ip = vn.get_vnic(cc.list_vnic_attachments(t, instance_id=inst.id).data[0].vnic_id).data.public_ip
-    log(f"SERVEUR PRÊT, IP {ip}")
+    log(f"SERVEUR EN MARCHE, IP {ip}")
     open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a").write(f"ip={ip}\n")
     raise SystemExit(0)
 

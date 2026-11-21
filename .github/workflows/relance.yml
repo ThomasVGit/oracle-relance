@@ -1,13 +1,13 @@
 name: relance
 on:
   schedule:
-    - cron: "0 */6 * * *"   # un créneau de ~5 h 40 toutes les 6 h = relance quasi continue
+    - cron: "0 */6 * * *"   # toutes les 6 h : relance (~5 h 40) tant qu'il n'y a pas de serveur, sinon simple vérification
   workflow_dispatch:
 concurrency:
   group: relance
   cancel-in-progress: false
 permissions:
-  actions: write
+  contents: write
 jobs:
   relance:
     runs-on: ubuntu-latest
@@ -26,9 +26,17 @@ jobs:
           OCI_REGION: ${{ secrets.OCI_REGION }}
           OCI_KEY: ${{ secrets.OCI_KEY }}
           SSH_PUB: ${{ secrets.SSH_PUB }}
-      - name: serveur créé -> arrêter la relance
+      - name: noter l'IP
         if: steps.r.outputs.ip != ''
+        run: echo "Serveur en marche, IP ${{ steps.r.outputs.ip }}" >> $GITHUB_STEP_SUMMARY
+      # GitHub désactive les tâches planifiées d'un dépôt sans activité depuis 60 jours :
+      # un petit commit tous les 20 jours garde la surveillance en vie.
+      - name: rester actif
+        if: always()
         run: |
-          echo "IP : ${{ steps.r.outputs.ip }}" >> $GITHUB_STEP_SUMMARY
-          gh workflow disable relance.yml -R ${{ github.repository }}
-        env: { GH_TOKEN: "${{ github.token }}" }
+          derniere=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - derniere )) -gt 1728000 ]; then
+            date -u +%F > vivant.txt
+            git config user.name "relance-bot"; git config user.email "actions@users.noreply.github.com"
+            git add vivant.txt && git commit -qm "toujours en vie" && git push -q
+          fi
