@@ -8,6 +8,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write
+  actions: write   # pour que chaque essai puisse lancer le suivant
 jobs:
   relance:
     runs-on: ubuntu-latest
@@ -29,6 +30,15 @@ jobs:
       - name: noter l'IP
         if: steps.r.outputs.ip != ''
         run: echo "Serveur en marche, IP ${{ steps.r.outputs.ip }}" >> $GITHUB_STEP_SUMMARY
+      # Pas de place pendant cet essai : on lance tout de suite le suivant (sinon GitHub
+      # laisse des trous de plusieurs heures entre les créneaux planifiés).
+      # Seulement si l'essai s'est fini normalement, pour ne pas boucler sur une vraie erreur.
+      - name: relancer tout de suite
+        if: success() && steps.r.outputs.ip == ''
+        run: gh workflow run relance.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
       # GitHub désactive les tâches planifiées d'un dépôt sans activité depuis 60 jours :
       # un petit commit tous les 20 jours garde la surveillance en vie.
       - name: rester actif
